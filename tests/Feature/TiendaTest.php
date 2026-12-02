@@ -133,6 +133,26 @@ class TiendaTest extends TestCase
         $this->assertEquals(0, Cart::count());
     }
 
+    public function test_no_se_compra_una_piedra_oculta_ni_sin_stock(): void
+    {
+        $user = $this->cliente();
+        $oculta = Product::where('slug', 'chispa')->first();
+        $oculta->update(['active' => false]);
+
+        $this->post(route('carrito.store', $oculta))->assertNotFound();
+
+        $piedra = Product::where('slug', 'remedios')->first();
+        Cart::create(['user_id' => $user->id, 'product_id' => $piedra->id, 'quantity' => 2]);
+        $piedra->update(['stock' => 1]); // otro cliente se la ha llevado mientras tanto
+
+        $this->post(route('checkout.store'), [
+            'address' => 'Calle 1', 'city' => 'Sevilla', 'shipping_method' => 'carretilla',
+        ])->assertSessionHas('error');
+
+        $this->assertEquals(0, Order::count());
+        $this->assertEquals(1, $piedra->fresh()->stock);
+    }
+
     public function test_la_paloma_no_lleva_piedras_pesadas(): void
     {
         $this->cliente();

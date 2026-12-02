@@ -23,6 +23,8 @@ class CartController extends Controller
 
     public function store(Request $request, Product $product): RedirectResponse
     {
+        abort_unless($product->active, 404);
+
         $request->validate(['quantity' => 'nullable|integer|min:1|max:20']);
         $cantidad = (int) $request->input('quantity', 1);
 

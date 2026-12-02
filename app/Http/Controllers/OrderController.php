@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Analytic;
 use App\Models\Order;
+use App\Models\Product;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -87,7 +88,16 @@ class OrderController extends Controller
                 foreach ($lineas as $linea) {
                     $producto = $linea->product;
 
-                    if ($producto->stock < $linea->quantity) {
+                    if (! $producto->active) {
+                        throw new RuntimeException("{$producto->name} ya no está a la venta");
+                    }
+
+                    // Se resta solo si queda stock, así dos compras a la vez no pueden vender la misma piedra
+                    $restado = Product::whereKey($producto->id)
+                        ->where('stock', '>=', $linea->quantity)
+                        ->decrement('stock', $linea->quantity);
+
+                    if (! $restado) {
                         throw new RuntimeException("Sin stock suficiente de {$producto->name}");
                     }
 
@@ -97,8 +107,6 @@ class OrderController extends Controller
                         'price' => $producto->price,
                         'quantity' => $linea->quantity,
                     ]);
-
-                    $producto->decrement('stock', $linea->quantity);
                 }
 
                 $user->cart()->delete();
